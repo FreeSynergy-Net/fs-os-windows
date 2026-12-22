@@ -1,3 +1,7 @@
 # fs-os-windows
 
-A repository of FreeSynergy. What it is for is written in `CHECKLIST.md` until the first release.
+The Windows family of the FreeSynergy operating-system ladder: what only Windows can do behind the shared traits of `fs-kernel-os` and the way port `fs-kernel-way`. One crate per concern, beside each other in this repo; a root that wants only the way pulls no family code. AI participation: written with Claude (Sonnet 5.5) in the FreeSynergy sessions; every change is reviewed.
+
+Crates (planned, see `CHECKLIST.md`): `fs-os-windows-way` (the named pipe way: listen, accept, connect).
+
+Pattern: Strategy (one way per kind of link) behind the port; this repo only implements it.
