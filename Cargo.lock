@@ -135,6 +135,7 @@ name = "fs-os-windows-peer"
 version = "0.1.0"
 dependencies = [
  "fs-core-os",
+ "fs-core-value",
  "fs-os-windows-calls",
  "tokio",
 ]
