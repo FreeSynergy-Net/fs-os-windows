@@ -8,7 +8,9 @@ use std::os::windows::io::AsHandle;
 use fs_core_os::{
     Answer, OsBorrowed, OsHandle, PeerFacts, PeerPart, ProcessStart, Refusal, RefusedReason, UserId,
 };
-use fs_os_windows_calls::{open_process_handle, own_user_sid, process_creation_time};
+use fs_os_windows_calls::{
+    open_process_handle, own_user_sid, process_creation_time, process_user_sid,
+};
 
 use crate::node::WindowsPeerNode;
 use crate::pipe_peer;
@@ -27,6 +29,13 @@ impl PeerPart for WindowsPeerNode {
         let process = open_process_handle(peer.pid()).map_err(|_| refused(RefusedReason::Gone))?;
         let created = process_creation_time(process.as_handle())
             .map_err(|_| refused(RefusedReason::Unlookable))?;
+        // The identity is the token the pipe gave; the process was opened by the process id, which may name a stranger by now (the client
+        // ended and the id was reused). The opened process must be run by the same user as the pipe's token, else its start is not the
+        // client's start: refused, as gone.
+        let opened_user = process_user_sid(peer.pid()).map_err(|_| refused(RefusedReason::Gone))?;
+        if opened_user != *peer.user() {
+            return Err(refused(RefusedReason::Gone));
+        }
         Ok(PeerFacts {
             user: user_of(peer.user())?,
             pid: peer.pid(),

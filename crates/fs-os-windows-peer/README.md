@@ -4,4 +4,6 @@ The peer of a named-pipe client on Windows. The user comes from the token the pi
 
 Timing: measured on the Windows runner, the system gives the token of a connected client even before its first message (the context is taken at connect); an older system may refuse until the first message. Ask `pipe_peer` after the first read where you can; a refusal is never an answer of "same user".
 
+Process id reuse: the process is opened by the id the pipe names; the part refuses (as gone) when that process is not run by the user of the pipe's token, so the start time in the facts is never a stranger's.
+
 State: the part of the contract (`PeerPart`) is not implemented on this family yet; the contract needs two changes first (see `CHECKLIST.md`).
