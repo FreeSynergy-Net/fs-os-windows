@@ -94,10 +94,24 @@ fn a_second_client_is_served_after_the_first() {
     let place = ListenPlace::new(&folder, &name);
     let listener = node.link().listen(&place).unwrap();
     let first = node.link().connect(&place).unwrap();
+    assert!(listener.accept(Duration::from_secs(5)).unwrap().is_some());
     let second = node.link().connect(&place).unwrap();
     assert!(listener.accept(Duration::from_secs(5)).unwrap().is_some());
-    assert!(listener.accept(Duration::from_secs(5)).unwrap().is_some());
     drop((first, second));
+}
+
+#[test]
+fn a_client_that_comes_before_the_next_instance_is_taken_is_busy_not_lost() {
+    let node = WindowsPeerNode;
+    let (folder, name) = (folder(), name("early"));
+    let place = ListenPlace::new(&folder, &name);
+    let _listener = node.link().listen(&place).unwrap();
+    let _first = node.link().connect(&place).unwrap();
+    // only one instance waits: the second client is told Busy and can try again after the accept
+    assert_eq!(
+        node.link().connect(&place).err(),
+        Some(Refusal::Refused(RefusedReason::Busy))
+    );
 }
 
 #[test]
