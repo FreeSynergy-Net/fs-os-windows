@@ -115,6 +115,33 @@ fn mutant_an_unsafe_block_in_another_crate_is_seen() {
     assert_eq!(offenders(&dir), vec!["crates/other/src/lib.rs".to_owned()]);
     fs::write(other.join("lib.rs"), "#[allow(unsafe_code)]\nmod m;\n").unwrap();
     assert_eq!(offenders(&dir), vec!["crates/other/src/lib.rs".to_owned()]);
+    for form in [
+        "#[expect(unsafe_code)]\nmod m;\n",
+        "#[allow( unsafe_code )]\nmod m;\n",
+        "#[ allow (unsafe_code)]\nmod m;\n",
+        "#![allow(dead_code, unsafe_code)]\n",
+    ] {
+        fs::write(other.join("lib.rs"), form).unwrap();
+        assert_eq!(
+            offenders(&dir),
+            vec!["crates/other/src/lib.rs".to_owned()],
+            "{form}"
+        );
+    }
+    // a file of another crate that is merely NAMED like the gate is not skipped
+    fs::write(other.join("lib.rs"), "").unwrap();
+    let foreign_tests = dir.join("crates/other/tests");
+    fs::create_dir_all(&foreign_tests).unwrap();
+    fs::write(
+        foreign_tests.join("unsafe_gate.rs"),
+        "fn f() { unsafe { } }\n",
+    )
+    .unwrap();
+    assert_eq!(
+        offenders(&dir),
+        vec!["crates/other/tests/unsafe_gate.rs".to_owned()]
+    );
+    fs::remove_file(foreign_tests.join("unsafe_gate.rs")).unwrap();
     fs::write(
         other.join("lib.rs"),
         "// unsafe is only a word here\nfn unsafely() {}\n",
