@@ -6,6 +6,6 @@ State: no code yet. `fs-core-os` carries a null `WindowsNode` that answers every
 
 Crates (planned, see `CHECKLIST.md`):
 1. `fs-os-windows-peer`: the peer of a named-pipe client (the token user, the process image) and the boot clock.
-2. `fs-os-windows-way`: the named-pipe link (`LinkKind::NamedPipe`): listen, accept, connect.
+2. The named-pipe link (`LinkKind::NamedPipe`: listen, accept, connect) lives in `fs-os-windows-peer` too: the part must be implemented in the crate of the node type.
 
 Pattern: Null Object in the contract, replaced part by part here (Composite of family nodes, like `fs-os-unix-peer`).

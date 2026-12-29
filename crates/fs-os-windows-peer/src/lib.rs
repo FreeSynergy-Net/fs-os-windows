@@ -5,9 +5,14 @@
 
 #![cfg(windows)]
 
+mod link_part;
 mod node;
 mod peer;
 mod peer_part;
+mod pipe_connect;
+mod pipe_leaf;
+mod pipe_listener;
+mod pipe_stream;
 
 pub use node::WindowsPeerNode;
 pub use peer::{PeerRefused, PipePeer, pipe_peer};

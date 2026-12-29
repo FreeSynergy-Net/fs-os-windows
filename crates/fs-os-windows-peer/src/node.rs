@@ -1,7 +1,7 @@
 //! The Windows family node: the parts this family answers, every other part the root's `Away`.
 //!
 //! Pattern: Composite + Null Object - the node implements every part of the contract; what it does not answer yet keeps the default
-//! `Away`. The peer part is the only part answered so far (the pipe client); the elevation prompt says `not-answered` (Windows has one,
+//! `Away`. The peer part (the pipe client) and the link part (the named pipe) are answered so far; the elevation prompt says `not-answered` (Windows has one,
 //! it is not built), never `no-elevation`.
 
 use std::ffi::OsString;
@@ -26,7 +26,6 @@ impl ModuleFolderPart for WindowsPeerNode {}
 impl TrustedPathPart for WindowsPeerNode {}
 impl TrustedProgramPart for WindowsPeerNode {}
 impl ProcessImagePart for WindowsPeerNode {}
-impl LinkPart for WindowsPeerNode {}
 impl PlacesPart for WindowsPeerNode {}
 impl PackageSystemPart for WindowsPeerNode {}
 impl OutputFolderPart for WindowsPeerNode {}
