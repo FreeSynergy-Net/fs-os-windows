@@ -100,8 +100,8 @@ mod pipe_rows {
 
     use fs_os_windows_calls::{
         accept_pipe_client, connect_pipe, create_pipe_server, disconnect_pipe_client, own_user_sid,
-        pipe_client_pid, pipe_client_user_sid, pipe_flush, pipe_read, pipe_server_pid, pipe_write,
-        tick_count_millis,
+        pipe_client_pid, pipe_client_user_sid, pipe_flush, pipe_owner_sid, pipe_read,
+        pipe_server_pid, pipe_write, tick_count_millis,
     };
 
     fn leaf(row: &str) -> String {
@@ -170,6 +170,20 @@ mod pipe_rows {
         assert!(error.is_name_taken(), "{error}");
         let second = create_pipe_server(&name, false).unwrap();
         drop((first, second));
+    }
+
+    #[test]
+    fn the_owner_of_a_pipe_is_the_user_who_made_it() {
+        let server = create_pipe_server(&leaf("owner"), true).unwrap();
+        let client = connect_pipe(&leaf("owner")).unwrap();
+        assert_eq!(
+            pipe_owner_sid(server.as_handle()).unwrap(),
+            own_user_sid().unwrap()
+        );
+        assert_eq!(
+            pipe_owner_sid(client.as_handle()).unwrap(),
+            own_user_sid().unwrap()
+        );
     }
 
     #[test]

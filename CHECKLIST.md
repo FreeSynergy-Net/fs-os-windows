@@ -19,5 +19,4 @@ What is left to complete this repo (English; public, no internal notes). The con
 - [ ] Instances: the takeover by pipe and the process-handle checks (never a bare process id) land after the way.
 - [ ] Rows for everything above run in the Windows job (`windows` workflow) at the exact head; the fakes of the contract are the rustc cfg `fs_os_fake`.
 - [ ] Card (for the Link part): a server that holds no live instance passes `first = true` again; an instance with `first = false` joins whatever pipe holds the name.
-- [ ] Card (pid reuse): the pid reuse after `pipe_server_pid`: cross-check the OWNER SID of the pipe (the server's user) against the process the pid names.
 - [ ] Card (no end of its own): `pipe_read` and `pipe_write` have no end of their own (a limit parameter and a cancel), so a stuck peer blocks the caller; the part above bounds it.
