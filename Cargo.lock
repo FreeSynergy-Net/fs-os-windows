@@ -123,6 +123,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-os-windows-boot"
+version = "0.1.0"
+dependencies = [
+ "fs-core-time",
+ "fs-os-windows-calls",
+]
+
+[[package]]
 name = "fs-os-windows-calls"
 version = "0.1.0"
 dependencies = [
@@ -135,6 +143,7 @@ name = "fs-os-windows-peer"
 version = "0.1.0"
 dependencies = [
  "fs-core-os",
+ "fs-os-windows-boot",
  "fs-os-windows-calls",
  "tokio",
 ]

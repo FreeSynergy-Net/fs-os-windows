@@ -10,9 +10,10 @@ use fs_core_os::sealed::Sealed;
 use fs_core_os::{
     Answer, AwayReason, BootClockPart, ElevatedCommand, FileHandlePart, KeyFilePart, LinkPart,
     ModuleFolderPart, OsNode, OutputFolderPart, PackageFiles, PackageSystemPart, PeerPart,
-    PlacesPart, PrivateFolderPart, PrivilegePart, ProcessImagePart, ProcessesPart, Running,
-    TrustedPathPart, TrustedProgramPart, away,
+    PlacesPart, PrivateFolderPart, PrivilegePart, ProcessImagePart, ProcessesPart, Refusal,
+    RefusedReason, Running, TrustedPathPart, TrustedProgramPart, away,
 };
+use fs_os_windows_boot::{BootId, Ticks};
 
 /// The Windows family node.
 #[derive(Clone, Copy, Debug, Default)]
@@ -30,7 +31,15 @@ impl LinkPart for WindowsPeerNode {}
 impl PlacesPart for WindowsPeerNode {}
 impl PackageSystemPart for WindowsPeerNode {}
 impl OutputFolderPart for WindowsPeerNode {}
-impl BootClockPart for WindowsPeerNode {}
+
+/// The boot clock: a coarse boot id (the boot time, wall clock minus the system tick count, rounded to ten minutes) and the ticks that
+/// count suspend. There is no boot id to read on Windows and none is faked: the id is good only where a plan needs "this boot"; two
+/// looks that disagree (a clock that was set, a border between buckets) are `Refused(Unlookable)`, never a guessed id.
+impl BootClockPart for WindowsPeerNode {
+    fn boot_ticks(&self) -> Answer<(BootId, Ticks)> {
+        fs_os_windows_boot::read_now().ok_or(Refusal::Refused(RefusedReason::Unlookable))
+    }
+}
 
 impl ProcessesPart for WindowsPeerNode {
     fn running(&self, _files: &PackageFiles) -> Running {

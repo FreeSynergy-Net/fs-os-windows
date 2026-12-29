@@ -1,0 +1,19 @@
+[package]
+name = "fs-os-windows-boot"
+description = "The boot clock of the Windows family: a coarse boot id from the wall clock minus the system tick count, and the ticks that count suspend; safe code only, the pure rules run on every platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[dependencies]
+fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+
+[target.'cfg(windows)'.dependencies]
+fs-os-windows-calls = { version = "0.1.0", path = "../fs-os-windows-calls", registry = "freesynergy" }
+
+[lints.rust]
+unsafe_code = "forbid"

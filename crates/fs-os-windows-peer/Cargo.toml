@@ -12,6 +12,7 @@ readme = "README.md"
 [target.'cfg(windows)'.dependencies]
 fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 fs-os-windows-calls = { version = "0.1.0", path = "../fs-os-windows-calls", registry = "freesynergy" }
+fs-os-windows-boot = { version = "0.1.0", path = "../fs-os-windows-boot", registry = "freesynergy" }
 
 [target.'cfg(windows)'.dev-dependencies]
 tokio = { version = "1", default-features = false, features = ["net", "rt", "macros", "io-util", "time"] }
