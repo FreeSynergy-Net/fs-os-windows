@@ -136,3 +136,42 @@ fn a_name_too_long_for_a_pipe_is_too_large() {
         Some(Refusal::Refused(RefusedReason::TooLarge))
     );
 }
+
+#[test]
+fn a_zero_bound_is_refused_and_a_silent_peer_ends_a_read_at_the_bound() {
+    let node = WindowsPeerNode;
+    let (folder, name) = (folder(), name("bound"));
+    let place = ListenPlace::new(&folder, &name);
+    let listener = node.link().listen(&place).unwrap();
+    let mut client = node.link().connect(&place).unwrap();
+    let mut served = listener
+        .accept(Duration::from_secs(5))
+        .unwrap()
+        .expect("a client came");
+    assert_eq!(
+        client
+            .set_read_bound(Some(Duration::ZERO))
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        client
+            .set_write_bound(Some(Duration::ZERO))
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidInput
+    );
+    client
+        .set_read_bound(Some(Duration::from_millis(200)))
+        .unwrap();
+    let mut got = [0_u8; 1];
+    // nobody writes: the read ends at the bound with a timeout, the stream is still usable
+    assert_eq!(
+        client.read(&mut got).unwrap_err().kind(),
+        std::io::ErrorKind::TimedOut
+    );
+    served.write_all(b"x").unwrap();
+    assert_eq!(client.read(&mut got).unwrap(), 1);
+    client.set_read_bound(None).unwrap();
+}
