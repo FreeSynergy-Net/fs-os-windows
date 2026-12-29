@@ -5,7 +5,7 @@ Written 29.12.2026 (AI-written, Claude Sonnet 5.5). Source of the parts: `fs-cor
 ## 1. Parts and their plan on Windows
 1. `PeerPart` (facts of a pipe client, same-user rule, process handle): PLAN. Process id of the client from the pipe, user from the token of the client, start time of the process; the same-user rule compares the security identifier. A client whose token cannot be read is refused. Never `Away(no-peer-pid)`: a named pipe names its client process.
 2. `ProcessImagePart` (image path of a process, proved by its handle): PLAN, after the peer part (same proof: the start time is read again after the handle was made).
-3. `BootClockPart` (boot id and ticks from one look): PLAN, but the boot id is open (section 2). Until decided it stays `Away(not-answered)`; it must NEVER answer `Away(no-suspend-count)` as a pretence and must never feed a grace, deadline or epoch from a clock that does not count suspend.
+3. `BootClockPart` (boot id and ticks from one look): answered by `fs-os-windows-boot` through the node (section 2); it must NEVER answer `Away(no-suspend-count)` as a pretence and must never feed a grace, deadline or epoch from a clock that does not count suspend.
 4. `PrivateFolderPart`, `KeyFilePart`, `TrustedPathPart`, `FileHandlePart`: PLAN. A folder or file of the own user only (the access control list names the owner alone), judged through an open handle, no link followed (reparse points count as links). Stays `Away(not-answered)` until built.
 5. `LinkPart` (kind and listen): PLAN, `LinkKind::NamedPipe`; listen takes the pipe name with the first-instance flag and a descriptor for the own user only; remote clients are refused.
 6. `OutputFolderPart`, `ModuleFolderPart`, `PlacesPart`, `ProcessesPart`: PLAN, later, each with its own rows.
@@ -16,10 +16,7 @@ Written 29.12.2026 (AI-written, Claude Sonnet 5.5). Source of the parts: `fs-cor
 11. `SealedStartPart`: stays `Away(no-sealed-start)` until a way to start a program sealed (a restricted token or a job object) is designed and reviewed; this is a real "not yet", and the code says so in a stable word.
 12. The random source (secret random bytes): PLAN (the system generator); never `Away(no-random-source)`.
 
-## 2. The boot id (open card)
-A boot id must be the same for every look of one boot and different after a reboot; the ticks must count suspend (otherwise `no-suspend-count`). Windows gives ticks that count suspend (the interrupt-time counter), but no id. Candidates, each to be CHECKED on a real machine before it is chosen:
-1. The boot time derived from the wall clock and the counter (`now - uptime`), rounded to a bound: changes when the wall clock is set, so two looks of one boot may differ (this is the reason for the rule "the two looks disagree = `Refused`").
-2. The boot time the system reports itself (the system time-of-day information): stable per boot but still moves with a clock change in some versions (to verify).
-3. A per-boot counter kept by the system (to find and verify; do not assume a registry value exists).
-4. An id this family makes itself at the first look of a boot (a named kernel object the system removes at shutdown): NOT chosen. The advisor ruling (29.12.) is that no boot id is faked; an id made by this family is not read from the system, so it counts as made-up until a reviewer says otherwise.
-No recommendation: the card stays open and the part stays `Away(not-answered)` until a candidate is verified on a real machine and reviewed.
+## 2. The boot id (decided 29.12.: no id is faked)
+Windows has no boot id to read, and this family does not make one up. The part `BootClockPart` answers the boot TIME as the id: the wall clock minus the system tick count (`GetTickCount64`), rounded down to a coarse bucket of ten minutes (`BOOT_BUCKET_SECONDS`, crate `fs-os-windows-boot`), as the text `w<bucket>`. The ticks are the interrupt time (`QueryInterruptTime`), which counts the time of suspend.
+What a plan may rely on: the id is the same for the looks of one boot while the wall clock does not jump across a bucket border, and it differs after a reboot that is at least one bucket later on the wall clock. So the id is good ONLY where a plan needs "this boot"; a caller that needs more must not use it. Two looks that disagree (a clock that was set, a bucket border between the looks, ticks that ran backwards) answer `Refused(Unlookable)`, never a guessed id; a tick count that is after the wall clock gives no boot time at all.
+Not chosen: an id this family makes itself (a named kernel object): it is not read from the system, so it counts as a faked id.
