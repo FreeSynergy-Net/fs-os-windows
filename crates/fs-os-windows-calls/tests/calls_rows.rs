@@ -70,3 +70,26 @@ fn a_handle_that_is_not_a_pipe_gives_no_user_and_the_thread_stays_itself() {
         process_user_sid(std::process::id()).unwrap()
     );
 }
+
+#[test]
+fn the_creation_time_of_a_process_is_the_same_on_every_look_and_a_missing_process_is_refused() {
+    use std::os::windows::io::AsHandle;
+    let me = fs_os_windows_calls::open_process_handle(std::process::id()).unwrap();
+    let first = fs_os_windows_calls::process_creation_time(me.as_handle()).unwrap();
+    let second = fs_os_windows_calls::process_creation_time(me.as_handle()).unwrap();
+    assert_ne!(first, 0);
+    assert_eq!(first, second);
+    assert!(fs_os_windows_calls::open_process_handle(u32::MAX).is_err());
+}
+
+#[test]
+fn the_text_of_a_user_is_not_made_from_bytes_that_are_no_whole_identifier() {
+    let me = own_user_sid().unwrap();
+    assert!(me.to_text().is_ok());
+    let bytes = me.as_bytes();
+    assert_eq!(
+        bytes.len(),
+        8 + 4 * usize::from(bytes[1]),
+        "a token user is a whole identifier"
+    );
+}
