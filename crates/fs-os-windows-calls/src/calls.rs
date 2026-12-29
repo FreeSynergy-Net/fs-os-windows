@@ -169,7 +169,7 @@ pub(crate) fn sid_text(bytes: &[u8]) -> Result<String, CallError> {
     }
     // SAFETY: on success `text` points to a NUL-terminated wide string allocated by the system; the length is found by scanning to the
     // NUL, the slice is read once and then the memory is released with `LocalFree`, as the documentation of the call says.
-    let result = unsafe {
+    unsafe {
         let mut length = 0;
         while *text.add(length) != 0 {
             length += 1;
@@ -181,8 +181,7 @@ pub(crate) fn sid_text(bytes: &[u8]) -> Result<String, CallError> {
         });
         LocalFree(text.cast());
         result
-    };
-    result
+    }
 }
 
 /// The ticks since boot in units of 100 ns, counting the time of suspend (the interrupt time of the system). Not a boot id.
