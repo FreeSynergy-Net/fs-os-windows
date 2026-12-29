@@ -52,7 +52,7 @@ async fn a_process_id_that_is_another_process_now_is_refused() {
 }
 
 #[tokio::test]
-async fn before_the_first_message_and_for_a_non_pipe_handle_there_are_no_facts() {
+async fn before_the_first_message_there_is_no_other_answer_and_a_non_pipe_handle_gives_no_facts() {
     let node = WindowsPeerNode;
     let name = pipe_name("early");
     let server = ServerOptions::new()
@@ -61,10 +61,11 @@ async fn before_the_first_message_and_for_a_non_pipe_handle_there_are_no_facts()
         .unwrap();
     let client = ClientOptions::new().open(&name).unwrap();
     server.connect().await.unwrap();
-    assert_eq!(
-        node.peer().peer_of(server.as_handle()).map(|_| ()),
-        Err(Refusal::Refused(RefusedReason::Unlookable))
-    );
+    // the system may give the token of a connected client before its first message: then the facts are this process and this user
+    if let Ok(facts) = node.peer().peer_of(server.as_handle()) {
+        assert_eq!(facts.pid, std::process::id());
+        assert_eq!(node.peer().is_same_user(&facts), Ok(true));
+    }
     drop(client);
     let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
     assert!(node.peer().peer_of(file.as_handle()).is_err());

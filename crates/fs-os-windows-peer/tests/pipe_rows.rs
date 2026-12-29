@@ -30,7 +30,9 @@ async fn after_the_first_message_the_client_is_this_user_and_this_process() {
 }
 
 #[tokio::test]
-async fn before_the_client_has_written_there_is_no_peer() {
+async fn before_the_client_has_written_the_answer_is_a_refusal_or_the_same_user_never_another() {
+    // Measured on the Windows runner: the system gives the token of a connected client even before its first message (the security
+    // context is taken at connect). An older system may refuse; either way no other answer is possible.
     let name = pipe_name("early");
     let server = ServerOptions::new()
         .first_pipe_instance(true)
@@ -38,10 +40,10 @@ async fn before_the_client_has_written_there_is_no_peer() {
         .unwrap();
     let client = ClientOptions::new().open(&name).unwrap();
     server.connect().await.unwrap();
-    assert!(
-        pipe_peer(server.as_handle()).is_err(),
-        "no token before the first message"
-    );
+    if let Ok(peer) = pipe_peer(server.as_handle()) {
+        assert_eq!(peer.pid(), std::process::id());
+        assert!(peer.is_same_user().unwrap());
+    }
     drop(client);
 }
 
