@@ -137,21 +137,92 @@ mod pipe_rows {
             pipe_client_user_sid(server.as_handle()).unwrap(),
             own_user_sid().unwrap()
         );
-        assert_eq!(pipe_write(client.as_handle(), b"hello").unwrap(), 5);
+        assert_eq!(
+            pipe_write(client.as_handle(), b"hello", None).unwrap(),
+            Some(5)
+        );
         let mut buffer = [0_u8; 16];
-        let count = pipe_read(server.as_handle(), &mut buffer).unwrap();
+        let count = pipe_read(server.as_handle(), &mut buffer, None)
+            .unwrap()
+            .unwrap();
         assert_eq!(&buffer[..count], b"hello");
-        assert_eq!(pipe_write(server.as_handle(), b"back").unwrap(), 4);
-        let count = pipe_read(client.as_handle(), &mut buffer).unwrap();
+        assert_eq!(
+            pipe_write(server.as_handle(), b"back", None).unwrap(),
+            Some(4)
+        );
+        let count = pipe_read(client.as_handle(), &mut buffer, None)
+            .unwrap()
+            .unwrap();
         assert_eq!(&buffer[..count], b"back");
         pipe_flush(client.as_handle()).unwrap();
         drop(client);
         assert_eq!(
-            pipe_read(server.as_handle(), &mut buffer).unwrap(),
-            0,
+            pipe_read(server.as_handle(), &mut buffer, None).unwrap(),
+            Some(0),
             "a closed client is the end of the stream"
         );
         disconnect_pipe_client(server.as_handle()).unwrap();
+    }
+
+    #[test]
+    fn a_read_from_a_silent_peer_ends_at_its_limit_and_the_pipe_stays_usable() {
+        let name = leaf("silent");
+        let server = create_pipe_server(&name, true).unwrap();
+        let client = std::thread::scope(|scope| {
+            let connect = scope.spawn(|| connect_pipe(&name).unwrap());
+            assert!(accept_pipe_client(server.as_handle(), Duration::from_secs(10)).unwrap());
+            connect.join().unwrap()
+        });
+        let mut buffer = [0_u8; 8];
+        let started = std::time::Instant::now();
+        let answer = pipe_read(
+            server.as_handle(),
+            &mut buffer,
+            Some(Duration::from_millis(200)),
+        )
+        .unwrap();
+        assert_eq!(answer, None, "nothing came: the limit ended the read");
+        assert!(started.elapsed() < Duration::from_secs(5));
+        // The cancelled read left the pipe whole: a later write is read as usual.
+        assert_eq!(
+            pipe_write(client.as_handle(), b"late", Some(Duration::from_secs(5))).unwrap(),
+            Some(4)
+        );
+        let count = pipe_read(
+            server.as_handle(),
+            &mut buffer,
+            Some(Duration::from_secs(5)),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(&buffer[..count], b"late");
+    }
+
+    #[test]
+    fn a_write_into_a_full_pipe_ends_at_its_limit() {
+        let name = leaf("full");
+        let server = create_pipe_server(&name, true).unwrap();
+        let client = std::thread::scope(|scope| {
+            let connect = scope.spawn(|| connect_pipe(&name).unwrap());
+            assert!(accept_pipe_client(server.as_handle(), Duration::from_secs(10)).unwrap());
+            connect.join().unwrap()
+        });
+        // Nobody reads the server end: the buffers fill and a write waits; the limit ends it.
+        let block = vec![7_u8; 64 * 1024];
+        let mut ended = false;
+        for _ in 0..64 {
+            if pipe_write(client.as_handle(), &block, Some(Duration::from_millis(300)))
+                .unwrap()
+                .is_none()
+            {
+                ended = true;
+                break;
+            }
+        }
+        assert!(
+            ended,
+            "a pipe nobody reads must stop taking writes at the limit"
+        );
     }
 
     #[test]
