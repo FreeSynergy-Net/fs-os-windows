@@ -10,6 +10,7 @@ publish.workspace = true
 readme = "README.md"
 
 [target.'cfg(windows)'.dependencies]
+fs-core-os = { version = "0.1.0", registry = "freesynergy" }
 fs-os-windows-calls = { version = "0.1.0", path = "../fs-os-windows-calls", registry = "freesynergy" }
 
 [target.'cfg(windows)'.dev-dependencies]
