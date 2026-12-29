@@ -1,4 +1,6 @@
 //! The reads of the real system (Windows only): one look now and the id and ticks from two looks.
+//!
+//! Pattern: Adapter - the system calls behind the pure `Look` value; the rules stay in `rules.rs`.
 
 use crate::{BootId, Look, Ticks, agree};
 

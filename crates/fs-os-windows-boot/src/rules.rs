@@ -1,4 +1,6 @@
 //! The pure rules: a look, the boot id of a look, the ticks of a look, the agreement of two looks.
+//!
+//! Pattern: Value Object + pure function - a `Look` holds what the system said; the rules are plain functions.
 
 use std::time::Duration;
 
