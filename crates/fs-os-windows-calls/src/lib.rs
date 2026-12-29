@@ -14,6 +14,8 @@ mod calls;
 mod error;
 mod sid;
 
-pub use calls::{boot_ticks, own_user_sid, pipe_client_pid, process_user_sid};
+pub use calls::{
+    boot_ticks, own_user_sid, pipe_client_pid, pipe_client_user_sid, process_user_sid,
+};
 pub use error::CallError;
 pub use sid::Sid;

@@ -19,3 +19,7 @@ windows-sys = { version = "0.101", default-features = false, features = [
     "Win32_System_Threading",
     "Win32_System_WindowsProgramming",
 ] }
+
+# The row with a real pipe: a safe pipe server from tokio (foreign crate, unchanged), so the test file holds no unsafe.
+[target.'cfg(windows)'.dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["net", "rt", "macros", "io-util"] }

@@ -37,3 +37,36 @@ fn a_handle_that_is_not_a_pipe_server_end_gives_no_client() {
     let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
     assert!(pipe_client_pid(file.as_handle()).is_err());
 }
+
+#[tokio::test]
+async fn the_user_of_a_real_pipe_client_comes_from_its_token_and_is_this_user() {
+    use std::os::windows::io::AsHandle;
+    use tokio::net::windows::named_pipe::{ClientOptions, ServerOptions};
+
+    let name = format!(r"\\.\pipe\fs-os-windows-calls-row-{}", std::process::id());
+    let server = ServerOptions::new()
+        .first_pipe_instance(true)
+        .create(&name)
+        .unwrap();
+    let client = ClientOptions::new().open(&name).unwrap();
+    server.connect().await.unwrap();
+    let from_pipe = fs_os_windows_calls::pipe_client_user_sid(server.as_handle()).unwrap();
+    assert_eq!(from_pipe, own_user_sid().unwrap());
+    assert_eq!(
+        pipe_client_pid(server.as_handle()).unwrap(),
+        std::process::id()
+    );
+    drop(client);
+}
+
+#[test]
+fn a_handle_that_is_not_a_pipe_gives_no_user_and_the_thread_stays_itself() {
+    use std::os::windows::io::AsHandle;
+    let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
+    assert!(fs_os_windows_calls::pipe_client_user_sid(file.as_handle()).is_err());
+    // the thread was not left impersonating: its own user is still this process's user
+    assert_eq!(
+        own_user_sid().unwrap(),
+        process_user_sid(std::process::id()).unwrap()
+    );
+}

@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 /// The root of the crate: the only file that may name `allow(unsafe_code)`.
 const ALLOWED_ROOT: &str = "crates/fs-os-windows-calls/src/lib.rs";
 
+/// This file: it names the forbidden words in its own rows, so it is skipped by its exact path and no other.
+const GATE: &str = "crates/fs-os-windows-calls/tests/unsafe_gate.rs";
+
 /// The one file that may hold `unsafe`, relative to the repo root.
 const ALLOWED: &str = "crates/fs-os-windows-calls/src/calls.rs";
 
@@ -35,6 +38,20 @@ fn code_of(line: &str) -> &str {
     line.split("//").next().unwrap_or("")
 }
 
+/// Whether a code line switches the lint `unsafe_code` off or expects it, in any spelling: `allow(unsafe_code)`, `expect(unsafe_code)`,
+/// spaces inside, several lints in one attribute (`allow(dead_code, unsafe_code)`).
+fn switches_lint_off(line: &str) -> bool {
+    let compact: String = line.chars().filter(|c| !c.is_whitespace()).collect();
+    ["allow(", "expect("].iter().any(|opener| {
+        compact.match_indices(opener).any(|(at, _)| {
+            compact[at..]
+                .split(')')
+                .next()
+                .is_some_and(|inner| inner.contains("unsafe_code"))
+        })
+    })
+}
+
 fn has_word(line: &str, word: &str) -> bool {
     line.match_indices(word).any(|(at, _)| {
         let before = line[..at].chars().next_back();
@@ -55,13 +72,15 @@ fn offenders(root: &Path) -> Vec<String> {
             .unwrap_or(&file)
             .to_string_lossy()
             .replace('\\', "/");
-        if name == ALLOWED || name.ends_with("tests/unsafe_gate.rs") {
+        if name == ALLOWED || name == GATE {
             continue;
         }
         let text = fs::read_to_string(&file).unwrap_or_default();
-        if text.lines().map(code_of).any(|l| {
-            has_word(l, "unsafe") || (name != ALLOWED_ROOT && l.contains("allow(unsafe_code"))
-        }) {
+        if text
+            .lines()
+            .map(code_of)
+            .any(|l| has_word(l, "unsafe") || (name != ALLOWED_ROOT && switches_lint_off(l)))
+        {
             bad.push(name);
         }
     }
@@ -82,7 +101,9 @@ fn the_crate_root_denies_unsafe_and_one_module_allows_it() {
     let lib =
         fs::read_to_string(repo_root().join("crates/fs-os-windows-calls/src/lib.rs")).unwrap();
     assert!(lib.contains("#![deny(unsafe_code)]"));
-    assert_eq!(lib.matches("allow(unsafe_code)").count(), 1);
+    let compact: String = lib.chars().filter(|c| !c.is_whitespace()).collect();
+    assert_eq!(compact.matches("allow(unsafe_code)").count(), 1);
+    assert!(!compact.contains("expect(unsafe_code"));
 }
 
 #[test]

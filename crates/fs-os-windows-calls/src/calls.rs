@@ -11,11 +11,13 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows_sys::Win32::Security::{
-    GetLengthSid, GetTokenInformation, IsValidSid, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    GetLengthSid, GetTokenInformation, IsValidSid, RevertToSelf, SecurityAnonymous, TOKEN_QUERY,
+    TOKEN_USER, TokenImpersonationLevel, TokenUser,
 };
-use windows_sys::Win32::System::Pipes::GetNamedPipeClientProcessId;
+use windows_sys::Win32::System::Pipes::{GetNamedPipeClientProcessId, ImpersonateNamedPipeClient};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcess, GetCurrentThread, OpenProcess, OpenProcessToken, OpenThreadToken,
+    PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::System::WindowsProgramming::QueryInterruptTime;
 
@@ -52,7 +54,8 @@ pub fn pipe_client_pid(pipe: BorrowedHandle<'_>) -> Result<u32, CallError> {
     Ok(pid)
 }
 
-/// The user of the token of the process `pid`.
+/// The user of the token of the process `pid`. NEVER the identity of a peer: a process id can name another process by the time it is
+/// looked at (a pipe client ends, the id is reused); a peer is judged by [`pipe_client_user_sid`].
 ///
 /// # Errors
 /// [`CallError`] when the process is gone or cannot be looked at (the caller must treat that as "unknown", never as "same user").
@@ -64,6 +67,65 @@ pub fn process_user_sid(pid: u32) -> Result<Sid, CallError> {
     }
     let process = Owned(process);
     user_of_process_handle(process.0)
+}
+
+/// Puts the thread back to its own identity when dropped; a revert that fails ends the process (a thread must never go on as the client).
+struct Revert;
+
+impl Drop for Revert {
+    fn drop(&mut self) {
+        // SAFETY: no argument; reverts the impersonation of the calling thread, the thread that made this guard.
+        if unsafe { RevertToSelf() } == 0 {
+            std::process::abort();
+        }
+    }
+}
+
+/// The user of the client of the named pipe whose SERVER end is `pipe`, read from the token the pipe gives (never from a process id, which
+/// can be reused after the client ends). An anonymous token is refused: its user is unknown.
+///
+/// # Errors
+/// [`CallError`] when the client gave no token, only an anonymous one, or the system refuses.
+pub fn pipe_client_user_sid(pipe: BorrowedHandle<'_>) -> Result<Sid, CallError> {
+    // SAFETY: the borrowed handle is alive for the call; on success this thread impersonates the client until `RevertToSelf`.
+    if unsafe { ImpersonateNamedPipeClient(pipe.as_raw_handle().cast()) } == 0 {
+        return Err(last("ImpersonateNamedPipeClient"));
+    }
+    let reverting = Revert;
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: the pseudo handle of the thread is valid; `OpenAsSelf` = 1 opens the token with the access of the process, as the
+    // impersonating thread may not be allowed to open it; `token` is a valid out pointer.
+    let ok = unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, 1, &raw mut token) };
+    let opened = if ok == 0 || token.is_null() {
+        Err(last("OpenThreadToken"))
+    } else {
+        Ok(Owned(token))
+    };
+    // The thread is itself again BEFORE anything else is read.
+    drop(reverting);
+    let token = opened?;
+    let mut level: i32 = 0;
+    let mut written: u32 = 0;
+    // SAFETY: the token is owned and valid; `level` is a 4-byte out value and the length passed is 4; `written` is valid.
+    let ok = unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenImpersonationLevel,
+            (&raw mut level).cast(),
+            4,
+            &raw mut written,
+        )
+    };
+    if ok == 0 {
+        return Err(last("GetTokenInformation"));
+    }
+    if level == SecurityAnonymous {
+        return Err(CallError {
+            call: "anonymous token",
+            code: 0,
+        });
+    }
+    user_of_token(&token)
 }
 
 /// The user of the token of this very process.
@@ -84,7 +146,11 @@ fn user_of_process_handle(process: HANDLE) -> Result<Sid, CallError> {
     if ok == 0 || token.is_null() {
         return Err(last("OpenProcessToken"));
     }
-    let token = Owned(token);
+    user_of_token(&Owned(token))
+}
+
+/// The user of an open token (`TOKEN_QUERY` access).
+fn user_of_token(token: &Owned) -> Result<Sid, CallError> {
     let mut needed: u32 = 0;
     // SAFETY: the token is owned and valid; a null buffer with length 0 is the documented way to ask for the length; `needed` is valid.
     let first = unsafe {
@@ -117,17 +183,24 @@ fn user_of_process_handle(process: HANDLE) -> Result<Sid, CallError> {
     // SAFETY: the call succeeded, so the buffer starts with a `TOKEN_USER` whose `Sid` points INSIDE the same buffer; the buffer is
     // aligned to 8 and lives until the end of this function; the pointer is read once.
     let sid = unsafe { (*buffer.as_ptr().cast::<TOKEN_USER>()).User.Sid };
-    copy_sid(sid, buffer.as_ptr() as usize, words * 8)
+    // The identifier must lie inside the `needed` bytes the system wrote, not only inside the allocation.
+    copy_sid(
+        sid,
+        buffer.as_ptr() as usize,
+        (needed as usize).min(words * 8),
+    )
 }
 
 /// Copies the identifier at `sid` out of the buffer `[base, base + size)`; refuses a pointer outside the buffer or an invalid identifier.
 fn copy_sid(sid: *mut core::ffi::c_void, base: usize, size: usize) -> Result<Sid, CallError> {
     let refuse = |call| CallError { call, code: 0 };
     let at = sid as usize;
-    if sid.is_null() || at < base || at >= base + size {
+    // The header of an identifier is 8 bytes (revision, count, authority): all of it must lie inside the written bytes BEFORE the system
+    // reads it.
+    if sid.is_null() || at < base || at.checked_add(8).is_none_or(|end| end > base + size) {
         return Err(refuse("TokenUser.Sid outside the buffer"));
     }
-    // SAFETY: the pointer is inside the buffer (checked above); `IsValidSid` only reads the identifier header and checks its revision.
+    // SAFETY: the 8 header bytes lie inside the buffer (checked above); `IsValidSid` reads the header and checks its revision.
     if unsafe { IsValidSid(sid) } == 0 {
         return Err(refuse("IsValidSid"));
     }
