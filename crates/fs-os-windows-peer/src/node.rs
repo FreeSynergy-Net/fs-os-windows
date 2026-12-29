@@ -32,9 +32,8 @@ impl PlacesPart for WindowsPeerNode {}
 impl PackageSystemPart for WindowsPeerNode {}
 impl OutputFolderPart for WindowsPeerNode {}
 
-/// The boot clock: a coarse boot id (the boot time, wall clock minus the system tick count, rounded to ten minutes) and the ticks that
-/// count suspend. There is no boot id to read on Windows and none is faked: the id is good only where a plan needs "this boot"; two
-/// looks that disagree (a clock that was set, a border between buckets) are `Refused(Unlookable)`, never a guessed id.
+/// The boot clock: the boot id is the per-boot counter of the system and the ticks count suspend. A counter that cannot be read, or two
+/// looks that disagree, are `Refused(Unlookable)`: no id is derived from a clock and none is guessed.
 impl BootClockPart for WindowsPeerNode {
     fn boot_ticks(&self) -> Answer<(BootId, Ticks)> {
         fs_os_windows_boot::read_now().ok_or(Refusal::Refused(RefusedReason::Unlookable))
