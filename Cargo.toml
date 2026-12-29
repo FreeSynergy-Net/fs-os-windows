@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-os-windows-calls"]
+members = ["crates/fs-os-windows-calls", "crates/fs-os-windows-peer"]
 
 [workspace.package]
 version = "0.1.0"

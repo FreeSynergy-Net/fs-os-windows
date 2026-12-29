@@ -17,6 +17,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-os-windows-peer"
+version = "0.1.0"
+dependencies = [
+ "fs-os-windows-calls",
+ "tokio",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
