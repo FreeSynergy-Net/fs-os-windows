@@ -59,27 +59,23 @@ impl Sealed for PipeStream {}
 impl Read for PipeStream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         self.check_alive()?;
-        match pipe_read(self.handle.as_handle(), buffer, self.read_bound)
-            .map_err(io::Error::other)?
-        {
-            Some(count) => Ok(count),
-            None => Err(io::Error::from(io::ErrorKind::TimedOut)),
-        }
+        let read = pipe_read(self.handle.as_handle(), buffer, self.read_bound)
+            .map_err(io::Error::other)?;
+        read.ok_or_else(|| io::Error::from(io::ErrorKind::TimedOut))
     }
 }
 
 impl Write for PipeStream {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
         self.check_alive()?;
-        match pipe_write(self.handle.as_handle(), data, self.write_bound)
-            .map_err(io::Error::other)?
-        {
-            Some(count) => Ok(count),
-            None => {
-                self.broken = true;
-                Err(io::Error::from(io::ErrorKind::TimedOut))
-            }
+        let written = pipe_write(self.handle.as_handle(), data, self.write_bound)
+            .map_err(io::Error::other)?;
+        if let Some(count) = written {
+            return Ok(count);
         }
+        // the bound passed: how much went is not known, the stream is broken from now on
+        self.broken = true;
+        Err(io::Error::from(io::ErrorKind::TimedOut))
     }
 
     fn flush(&mut self) -> io::Result<()> {
