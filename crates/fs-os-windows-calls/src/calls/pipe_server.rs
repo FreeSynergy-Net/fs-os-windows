@@ -39,7 +39,10 @@ const BUFFER: u32 = 64 * 1024;
 /// while `first` is set).
 pub fn create_pipe_server(leaf: &str, first: bool) -> Result<OwnedHandle, CallError> {
     let name = pipe_path(leaf)?;
-    let sddl: Vec<u16> = format!("D:P(A;;GA;;;{})", own_user_sid()?.to_text()?)
+    // The owner is this user too (not the default owner of an elevated process, often Administrators), so a client of the same user that
+    // reads the owner of the pipe (`pipe_owner_sid`) sees its own user.
+    let own = own_user_sid()?.to_text()?;
+    let sddl: Vec<u16> = format!("O:{own}D:P(A;;GA;;;{own})")
         .encode_utf16()
         .chain([0])
         .collect();

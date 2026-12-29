@@ -20,3 +20,4 @@ What is left to complete this repo (English; public, no internal notes). The con
 - [ ] Rows for everything above run in the Windows job (`windows` workflow) at the exact head; the fakes of the contract are the rustc cfg `fs_os_fake`.
 - [ ] Card (for the Link part): a server that holds no live instance passes `first = true` again; an instance with `first = false` joins whatever pipe holds the name.
 - [ ] Card (no end of its own): `pipe_read` and `pipe_write` have no end of their own (a limit parameter and a cancel), so a stuck peer blocks the caller; the part above bounds it.
+- [ ] Card (pid reuse, the use of the owner): the client side of the Link part reads `pipe_owner_sid` of its end before the first byte and compares it with its own user; until it does, the pid check alone stays.

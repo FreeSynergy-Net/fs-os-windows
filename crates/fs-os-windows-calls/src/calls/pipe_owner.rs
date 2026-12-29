@@ -14,7 +14,9 @@ use crate::{CallError, Sid};
 /// The largest identifier the system writes (`SECURITY_MAX_SID_SIZE`).
 const MAX_SID: usize = 68;
 
-/// The owner of the pipe (or any kernel object) behind `pipe`.
+/// The owner of the pipe (or any kernel object) behind `pipe`. A pipe made by `create_pipe_server` is owned by the user of its process; a
+/// server of the same user whose pipe has another owner (an elevated server without the owner part) is refused by a client that compares: it
+/// fails closed.
 ///
 /// # Errors
 /// [`CallError`] when the system refuses (too little access) or answers an identifier that is not valid or longer than the system writes.
