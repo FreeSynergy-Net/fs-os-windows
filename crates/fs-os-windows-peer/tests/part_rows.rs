@@ -75,10 +75,11 @@ async fn before_the_first_message_there_is_no_other_answer_and_a_non_pipe_handle
 fn the_parts_not_built_yet_stay_away_with_their_own_words() {
     let node = WindowsPeerNode;
     assert_eq!(node.name(), "windows");
-    assert_eq!(
-        node.boot_clock().boot_ticks().map(|_| ()),
-        Err(Refusal::Away(AwayReason::NotAnswered))
-    );
+    // the boot clock is answered now: an id and ticks, or a refusal; never an `Away` (the family has a clock that counts suspend)
+    match node.boot_clock().boot_ticks() {
+        Ok((id, _ticks)) => assert!(id.as_str().starts_with('w')),
+        Err(refusal) => assert!(matches!(refusal, Refusal::Refused(_))),
+    }
     assert_eq!(
         node.privilege().can_ask(),
         Err(Refusal::Away(AwayReason::NotAnswered))
