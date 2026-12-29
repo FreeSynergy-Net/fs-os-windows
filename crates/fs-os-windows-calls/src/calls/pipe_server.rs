@@ -100,9 +100,12 @@ pub fn create_pipe_server(leaf: &str, first: bool) -> Result<OwnedHandle, CallEr
 /// [`CallError`] when the handle is not a server instance of a pipe or the system refuses.
 pub fn accept_pipe_client(pipe: BorrowedHandle<'_>, limit: Duration) -> Result<bool, CallError> {
     let raw = pipe.as_raw_handle().cast();
-    let mut operation = Op::new()?;
-    // SAFETY: the borrowed handle is alive for the whole call; the structure is boxed in `operation` and stays alive until `finish` returns.
-    let started = Op::started(unsafe { ConnectNamedPipe(raw, operation.pointer()) });
+    let mut operation = Op::new(raw)?;
+    let started = {
+        // SAFETY: the borrowed handle is alive for the whole call; the structure is boxed in `operation` and stays alive until `finish` returns.
+        let ok = unsafe { ConnectNamedPipe(raw, operation.pointer()) };
+        operation.started(ok)
+    };
     match started {
         Started::Done => Ok(true),
         Started::Failed(code) if code == ERROR_PIPE_CONNECTED => Ok(true),
@@ -110,9 +113,7 @@ pub fn accept_pipe_client(pipe: BorrowedHandle<'_>, limit: Duration) -> Result<b
             call: "ConnectNamedPipe",
             code,
         }),
-        Started::Pending => Ok(operation
-            .finish(raw, "ConnectNamedPipe", Some(limit))?
-            .is_some()),
+        Started::Pending => Ok(operation.finish("ConnectNamedPipe", Some(limit))?.is_some()),
     }
 }
 

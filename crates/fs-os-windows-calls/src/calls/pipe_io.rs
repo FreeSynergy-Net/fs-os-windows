@@ -21,10 +21,10 @@ const MAX_CALL: usize = 1 << 20;
 pub fn pipe_read(pipe: BorrowedHandle<'_>, buffer: &mut [u8]) -> Result<usize, CallError> {
     let raw = pipe.as_raw_handle().cast();
     let length = u32::try_from(buffer.len().min(MAX_CALL)).unwrap_or(0);
-    let mut operation = Op::new()?;
+    let mut operation = Op::new(raw)?;
     // SAFETY: the handle is alive; `buffer` is valid for `length` bytes (never more than its length) and stays borrowed until `finish`
     // returns, which waits for the transfer to end even after a cancel; the structure is boxed in `operation`.
-    let started = Op::started(unsafe {
+    let ok = unsafe {
         ReadFile(
             raw,
             buffer.as_mut_ptr().cast(),
@@ -32,7 +32,8 @@ pub fn pipe_read(pipe: BorrowedHandle<'_>, buffer: &mut [u8]) -> Result<usize, C
             std::ptr::null_mut(),
             operation.pointer(),
         )
-    });
+    };
+    let started = operation.started(ok);
     let done = match started {
         Started::Failed(code) if code == ERROR_BROKEN_PIPE || code == ERROR_PIPE_NOT_CONNECTED => {
             return Ok(0);
@@ -43,7 +44,7 @@ pub fn pipe_read(pipe: BorrowedHandle<'_>, buffer: &mut [u8]) -> Result<usize, C
                 code,
             });
         }
-        Started::Done | Started::Pending => operation.finish(raw, "ReadFile", None),
+        Started::Done | Started::Pending => operation.finish("ReadFile", None),
     };
     match done {
         Ok(bytes) => Ok(bytes.unwrap_or(0) as usize),
@@ -61,9 +62,9 @@ pub fn pipe_read(pipe: BorrowedHandle<'_>, buffer: &mut [u8]) -> Result<usize, C
 pub fn pipe_write(pipe: BorrowedHandle<'_>, data: &[u8]) -> Result<usize, CallError> {
     let raw = pipe.as_raw_handle().cast();
     let length = u32::try_from(data.len().min(MAX_CALL)).unwrap_or(0);
-    let mut operation = Op::new()?;
+    let mut operation = Op::new(raw)?;
     // SAFETY: the handle is alive; `data` is valid for `length` bytes and stays borrowed until `finish` returns; the structure is boxed.
-    let started = Op::started(unsafe {
+    let ok = unsafe {
         WriteFile(
             raw,
             data.as_ptr().cast(),
@@ -71,14 +72,15 @@ pub fn pipe_write(pipe: BorrowedHandle<'_>, data: &[u8]) -> Result<usize, CallEr
             std::ptr::null_mut(),
             operation.pointer(),
         )
-    });
+    };
+    let started = operation.started(ok);
     if let Started::Failed(code) = started {
         return Err(CallError {
             call: "WriteFile",
             code,
         });
     }
-    Ok(operation.finish(raw, "WriteFile", None)?.unwrap_or(0) as usize)
+    Ok(operation.finish("WriteFile", None)?.unwrap_or(0) as usize)
 }
 
 /// Waits until the other end has read everything written.

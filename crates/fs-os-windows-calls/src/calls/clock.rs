@@ -18,8 +18,8 @@ pub fn boot_ticks() -> Result<u64, CallError> {
     Ok(ticks)
 }
 
-/// The milliseconds since boot as the system counts them (coarse, about 10 to 16 ms). `now - tick_count_millis()` names "this boot" only
-/// roughly: use it where a plan needs to say "this boot", never as a boot id and never faked as one.
+/// The milliseconds since boot as the system counts them (coarse, about 10 to 16 ms). It is a duration, not a boot id and no binding to a
+/// boot: nothing may take `now - tick_count_millis()` for the identity of a boot.
 #[must_use]
 pub fn tick_count_millis() -> u64 {
     // SAFETY: the call has no argument and no failure.
