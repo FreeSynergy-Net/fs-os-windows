@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use fs_core_os::sealed::Sealed;
 use fs_core_os::{Answer, Link, Listener, Listening, Refusal, RefusedReason};
-use fs_os_windows_calls::{CallError, accept_pipe_client, create_pipe_server};
+use fs_os_windows_calls::{
+    CallError, accept_pipe_client, create_pipe_server, disconnect_pipe_client,
+};
 
 use crate::pipe_stream::PipeStream;
 
@@ -43,7 +45,15 @@ impl Listening for PipeListening {
         if !connected {
             return Ok(None);
         }
-        let next = create_pipe_server(&self.leaf, false).map_err(io::Error::other)?;
+        let next = match create_pipe_server(&self.leaf, false) {
+            Ok(next) => next,
+            Err(error) => {
+                // The client is dropped, never kept: a connected instance left as the waiting one would be handed out again by the next
+                // accept (the system answers "already connected" as a connection).
+                let _ = disconnect_pipe_client(waiting.as_handle());
+                return Err(io::Error::other(error));
+            }
+        };
         let taken = std::mem::replace(&mut *waiting, next);
         Ok(Some(Link::new(Box::new(PipeStream::new(taken)))))
     }
