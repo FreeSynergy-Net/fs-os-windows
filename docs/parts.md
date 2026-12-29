@@ -21,5 +21,5 @@ A boot id must be the same for every look of one boot and different after a rebo
 1. The boot time derived from the wall clock and the counter (`now - uptime`), rounded to a bound: changes when the wall clock is set, so two looks of one boot may differ (this is the reason for the rule "the two looks disagree = `Refused`").
 2. The boot time the system reports itself (the system time-of-day information): stable per boot but still moves with a clock change in some versions (to verify).
 3. A per-boot counter kept by the system (to find and verify; do not assume a registry value exists).
-4. An id this family makes itself at the first look of a boot and stores in a place that does not survive a reboot (a named kernel object that the system removes at shutdown): stable for the boot, no dependence on any clock; a second process of the same boot finds the object and reads the same id. Needs the `unsafe` rule decided; the cleanest in principle, because it asks nothing the system cannot answer.
-Recommendation (not a decision): candidate 4, with a row that two looks of one boot give one id and a simulated reboot gives another.
+4. An id this family makes itself at the first look of a boot (a named kernel object the system removes at shutdown): NOT chosen. The advisor ruling (29.12.) is that no boot id is faked; an id made by this family is not read from the system, so it counts as made-up until a reviewer says otherwise.
+No recommendation: the card stays open and the part stays `Away(not-answered)` until a candidate is verified on a real machine and reviewed.
