@@ -93,3 +93,95 @@ fn the_text_of_a_user_is_not_made_from_bytes_that_are_no_whole_identifier() {
         "a token user is a whole identifier"
     );
 }
+
+mod pipe_rows {
+    use std::os::windows::io::AsHandle;
+    use std::time::Duration;
+
+    use fs_os_windows_calls::{
+        accept_pipe_client, connect_pipe, create_pipe_server, disconnect_pipe_client, own_user_sid,
+        pipe_client_pid, pipe_client_user_sid, pipe_flush, pipe_read, pipe_server_pid, pipe_write,
+        tick_count_millis,
+    };
+
+    fn leaf(row: &str) -> String {
+        format!("fs-os-windows-calls-{row}-{}", std::process::id())
+    }
+
+    #[test]
+    fn the_ticks_in_milliseconds_are_not_zero_and_never_go_back() {
+        let first = tick_count_millis();
+        let second = tick_count_millis();
+        assert!(first > 0);
+        assert!(second >= first);
+    }
+
+    #[test]
+    fn a_client_and_a_server_talk_and_each_knows_the_other() {
+        let name = leaf("talk");
+        let server = create_pipe_server(&name, true).unwrap();
+        let client = std::thread::scope(|scope| {
+            let connect = scope.spawn(|| connect_pipe(&name).unwrap());
+            assert!(accept_pipe_client(server.as_handle(), Duration::from_secs(10)).unwrap());
+            connect.join().unwrap()
+        });
+        assert_eq!(
+            pipe_client_pid(server.as_handle()).unwrap(),
+            std::process::id()
+        );
+        assert_eq!(
+            pipe_server_pid(client.as_handle()).unwrap(),
+            std::process::id()
+        );
+        assert_eq!(
+            pipe_client_user_sid(server.as_handle()).unwrap(),
+            own_user_sid().unwrap()
+        );
+        assert_eq!(pipe_write(client.as_handle(), b"hello").unwrap(), 5);
+        let mut buffer = [0_u8; 16];
+        let count = pipe_read(server.as_handle(), &mut buffer).unwrap();
+        assert_eq!(&buffer[..count], b"hello");
+        assert_eq!(pipe_write(server.as_handle(), b"back").unwrap(), 4);
+        let count = pipe_read(client.as_handle(), &mut buffer).unwrap();
+        assert_eq!(&buffer[..count], b"back");
+        pipe_flush(client.as_handle()).unwrap();
+        drop(client);
+        assert_eq!(
+            pipe_read(server.as_handle(), &mut buffer).unwrap(),
+            0,
+            "a closed client is the end of the stream"
+        );
+        disconnect_pipe_client(server.as_handle()).unwrap();
+    }
+
+    #[test]
+    fn an_accept_without_a_client_ends_at_its_limit() {
+        let server = create_pipe_server(&leaf("limit"), true).unwrap();
+        let started = std::time::Instant::now();
+        assert!(!accept_pipe_client(server.as_handle(), Duration::from_millis(200)).unwrap());
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_taken_name_is_refused_for_a_first_instance_and_allowed_for_another() {
+        let name = leaf("taken");
+        let first = create_pipe_server(&name, true).unwrap();
+        let error = create_pipe_server(&name, true).unwrap_err();
+        assert!(error.is_name_taken(), "{error}");
+        let second = create_pipe_server(&name, false).unwrap();
+        drop((first, second));
+    }
+
+    #[test]
+    fn a_name_that_is_not_plain_is_refused_before_any_call() {
+        for bad in ["", ".", "..", r"a\b", "a/b", "a b", "a:b", &"x".repeat(129)] {
+            assert!(create_pipe_server(bad, true).is_err(), "{bad:?}");
+            assert!(connect_pipe(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_pipe_that_does_not_exist_cannot_be_connected() {
+        assert!(connect_pipe(&leaf("nobody")).is_err());
+    }
+}
