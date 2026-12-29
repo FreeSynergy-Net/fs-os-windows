@@ -1,74 +1,58 @@
 //! The pure rules of the boot clock (run on every platform).
 
-use fs_os_windows_boot::{BOOT_BUCKET_SECONDS, Look, agree, boot_id_of, ticks_of};
+use fs_os_windows_boot::{Look, agree, boot_id_of, ticks_of};
 
-const START: u64 = 1_800_000_000; // a boot time on the wall clock, in seconds
-
-fn look(wall_after_boot: u64, interrupt_extra_100ns: u64) -> Look {
+fn look(counter: u32, seconds: u64) -> Look {
     Look {
-        wall_seconds: START + wall_after_boot,
-        tick_millis: wall_after_boot * 1000,
-        interrupt_100ns: wall_after_boot * 10_000_000 + interrupt_extra_100ns,
+        counter,
+        interrupt_100ns: seconds * 10_000_000,
     }
 }
 
 #[test]
 fn two_looks_of_one_boot_give_one_id() {
-    let a = boot_id_of(&look(100, 0)).unwrap();
-    let b = boot_id_of(&look(3000, 0)).unwrap();
+    let a = boot_id_of(&look(41, 100)).unwrap();
+    let b = boot_id_of(&look(41, 3000)).unwrap();
     assert_eq!(a, b);
-    assert!(a.as_str().starts_with('w'));
+    assert_eq!(a.as_str(), "w41");
 }
 
 #[test]
-fn a_reboot_a_bucket_later_gives_another_id() {
-    let first_boot = boot_id_of(&look(100, 0)).unwrap();
-    let later = Look {
-        wall_seconds: START + 100 + 2 * BOOT_BUCKET_SECONDS + 5,
-        tick_millis: 5_000,
-        interrupt_100ns: 50_000_000,
-    };
-    assert_ne!(first_boot, boot_id_of(&later).unwrap());
+fn a_reboot_gives_another_id_however_close_in_time() {
+    // the counter is one higher after a reboot, also when the reboot was seconds after the plan was signed
+    assert_ne!(
+        boot_id_of(&look(41, 3000)).unwrap(),
+        boot_id_of(&look(42, 4)).unwrap()
+    );
 }
 
 #[test]
-fn a_wall_clock_set_back_by_a_bucket_refuses_never_guesses() {
-    let first = look(100, 0);
-    let mut second = look(200, 0);
-    second.wall_seconds -= 2 * BOOT_BUCKET_SECONDS;
-    assert!(agree(&first, &second).is_none());
+fn a_counter_of_zero_is_no_boot_id() {
+    assert!(boot_id_of(&look(0, 100)).is_none());
+    assert!(agree(&look(0, 1), &look(0, 2)).is_none());
+}
+
+#[test]
+fn looks_with_different_counters_refuse_never_guess() {
+    assert!(agree(&look(41, 100), &look(42, 101)).is_none());
 }
 
 #[test]
 fn the_ticks_count_the_interrupt_time_suspend_included() {
-    // the interrupt time ran 10 s more than the tick count would say (a suspend)
-    let l = look(100, 10 * 10_000_000);
-    assert_eq!(ticks_of(&l).elapsed().as_secs(), 110);
-}
-
-#[test]
-fn a_tick_count_after_the_wall_clock_has_no_boot_time() {
-    let l = Look {
-        wall_seconds: 10,
-        tick_millis: 20_000,
-        interrupt_100ns: 0,
-    };
-    assert!(boot_id_of(&l).is_none());
+    assert_eq!(ticks_of(&look(7, 110)).elapsed().as_secs(), 110);
 }
 
 #[test]
 fn ticks_never_run_backwards_inside_one_boot() {
-    let first = look(100, 0);
-    let mut second = look(100, 0);
+    let first = look(7, 100);
+    let mut second = look(7, 100);
     second.interrupt_100ns -= 1;
     assert!(agree(&first, &second).is_none());
 }
 
 #[test]
 fn agreeing_looks_answer_the_id_and_the_ticks_of_the_second() {
-    let first = look(100, 0);
-    let second = look(101, 0);
-    let (id, ticks) = agree(&first, &second).unwrap();
-    assert_eq!(id, boot_id_of(&first).unwrap());
+    let (id, ticks) = agree(&look(7, 100), &look(7, 101)).unwrap();
+    assert_eq!(id.as_str(), "w7");
     assert_eq!(ticks.elapsed().as_secs(), 101);
 }

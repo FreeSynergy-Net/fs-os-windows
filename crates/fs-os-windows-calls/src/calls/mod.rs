@@ -17,7 +17,7 @@ mod pipe_server;
 mod process;
 mod token;
 
-pub use clock::{boot_ticks, tick_count_millis};
+pub use clock::{BOOT_COUNTER_KEY, BOOT_COUNTER_VALUE, boot_counter, boot_ticks, tick_count_millis};
 pub(crate) use ident::sid_text;
 pub use pipe::{pipe_client_pid, pipe_server_pid};
 pub use pipe_client::connect_pipe;

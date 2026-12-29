@@ -2,8 +2,8 @@
 
 The boot clock of the Windows family (the part `BootClockPart` of the OS contract).
 
-Windows has no boot id to read, and this family does not make one up. The boot id is the boot TIME, derived as the wall clock minus the system tick count, rounded down to a coarse bucket (`BOOT_BUCKET_SECONDS`). It is stable for one boot as long as the wall clock does not jump across a bucket border, and it differs after a reboot. Because of that it is only good where a plan needs "this boot"; two looks of one boot that disagree (a clock that was set, a bucket border between the looks) answer `Refused`, never a guessed id. The ticks are the interrupt time, which counts the time of suspend.
+The boot id is the per-boot COUNTER the system keeps (`BootId` under `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters`, read through `fs-os-windows-calls`), written `w<counter>`: the same for every look of one boot, higher after every reboot. No id is derived from a clock and none is guessed: a counter that cannot be read, or is 0, gives no boot id and the part refuses (`Refused(Unlookable)`). The ticks are the interrupt time, which counts the time of suspend. Two looks that disagree on the counter, or whose ticks run backwards, answer nothing.
 
-The rules are pure functions and run on every platform; only the two system reads (through `fs-os-windows-calls`) are Windows only. No `unsafe` here.
+The rules are pure functions and run on every platform; only the two system reads are Windows only, and the rows that read the real system run in the Windows job and name the source in the log. No `unsafe` here.
 
 Written with AI assistance (Claude Sonnet 5.5). Licence: MIT or Apache-2.0.
