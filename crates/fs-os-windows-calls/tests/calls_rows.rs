@@ -8,7 +8,7 @@ use fs_os_windows_calls::{boot_ticks, own_user_sid, pipe_client_pid, process_use
 fn the_user_of_this_process_is_known_and_has_the_usual_text() {
     let me = own_user_sid().unwrap();
     assert!(me.to_text().unwrap().starts_with("S-1-"));
-    assert!(!me.as_bytes().is_empty());
+    assert_ne!(me.as_bytes(), []);
 }
 
 #[test]
