@@ -1,8 +1,18 @@
 # fs-os-windows checklist
 
-What is left to complete this repo (English; public, no internal notes).
+What is left to complete this repo (English; public, no internal notes). The contract is `fs-core-os`; the Unix family `fs-os-unix-peer` is the model of the layout (one node type per family, parts written once, the rest `Away`).
 
-- [ ] first landing: the branch `unreviewed/first-landing` is reviewed and landed
-- [ ] 23.12. S3 (rpc 0.15.0 #7): crate `fs-os-windows-way`: `WindowsWay` (named pipe: reject remote clients, first-instance flag, own-SID DACL), the pipe wrapper that holds the accept moment and calls `fs_kernel_way::caller_of_client` / `caller_of_server`; moved from `fs-rpc` `transport/windows.rs` and `windows/{way,served,name,place,pipe}.rs` with their tests. Waits for rpc step b.
-- [ ] 23.12. S3 rows: the Windows job green at the exact head, a smoke start that opens and connects the pipe way, a row "unreadable client token = refused", two security rows.
-- [ ] 23.12. #8 (Instances): `end_server_holding`, the pipe-based takeover and the process handle checks (the process handle, never a bare pid) land here after the way.
+## First (the contract needs these before anything else on Windows)
+- [ ] first landing: the branch `unreviewed/first-landing` is reviewed and landed.
+- [ ] `fs-os-windows-peer`: the part `PeerPart` for a named-pipe client: the facts of the client (the process id from the pipe, the user from the token of the client, the start time of the process) as `PeerFacts`; `is_same_user` by the token user (security identifier) of this process; a client whose token cannot be read is refused, never answered as "same user". Rows: unreadable token refused, a client of another user is not the same user, a remote client is refused.
+- [ ] The boot clock (`BootClockPart`): ticks that count suspend (the interrupt-time counter) and a boot id that is the SAME for every look of one boot. There is no stable boot id on Windows to read (open question: the boot time derived from the counters, rounded, or the id of the last boot event). Until it is decided the part stays `Away`.
+- [ ] A rule on `unsafe`: the workspace forbids `unsafe`. Windows calls need either a foreign crate with a safe wrapper (to be chosen; foreign code is wrapped, never patched) or ONE small crate that is the only place with `unsafe`, with a review row of its own. Decide before the first call is written.
+
+## Then
+- [ ] `fs-os-windows-way`: the named-pipe link (`LinkPart::kind` = `NamedPipe`, `listen`): reject remote clients, first-instance flag, a security descriptor for the own user only, the pipe wrapper that holds the accept moment and asks the peer part; moved from the old rpc transport (`transport/windows.rs`), not rebuilt.
+- [ ] `ProcessImagePart`: the image path of a process read through its handle, proved to be the same process (start time read again), as on Unix.
+- [ ] `PrivateFolderPart`, `KeyFilePart`, `TrustedPathPart`, `FileHandlePart`: folders and files of the user only (access control list of the owner alone), a path judged through an open handle, no link followed.
+- [ ] `PrivilegePart` (the elevation prompt, `argv_for`): stays `Away` until the install-plan helper exists for Windows.
+- [ ] `PackageSystemPart` (msi), `ScreenPart`, `ProcessesPart`, `OutputFolderPart`, `SealedStartPart`: later, each with its own rows.
+- [ ] Instances: the takeover by pipe and the process-handle checks (never a bare process id) land after the way.
+- [ ] Rows for everything above run in the Windows job (`windows` workflow) at the exact head; the fakes of the contract are the rustc cfg `fs_os_fake`.
