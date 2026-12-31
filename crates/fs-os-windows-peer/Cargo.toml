@@ -1,0 +1,20 @@
+[package]
+name = "fs-os-windows-peer"
+description = "The peer of a named-pipe client on Windows: the user from the token the pipe gives and the process id, judged by the same-user rule; safe code only, the system calls are in fs-os-windows-calls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[target.'cfg(windows)'.dependencies]
+fs-core-os = { version = "0.2.0", registry = "freesynergy" }
+fs-os-windows-calls = { version = "0.1.0", path = "../fs-os-windows-calls", registry = "freesynergy" }
+
+[target.'cfg(windows)'.dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["net", "rt", "macros", "io-util", "time"] }
+
+[lints.rust]
+unsafe_code = "forbid"

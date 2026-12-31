@@ -15,7 +15,11 @@ mod error;
 mod sid;
 
 pub use calls::{
-    boot_ticks, own_user_sid, pipe_client_pid, pipe_client_user_sid, process_user_sid,
+    MAX_PIPE_NAME, RawScreen, accept_pipe_client, boot_ticks, capture_virtual_screen, connect_pipe,
+    create_pipe_server, disconnect_pipe_client, gdi_object_count, open_process_handle,
+    own_user_sid, pipe_client_pid, pipe_client_user_sid, pipe_flush, pipe_owner_sid, pipe_read,
+    pipe_server_pid, pipe_write, process_creation_time, process_handle_count, process_user_sid,
+    tick_count_millis,
 };
 pub use error::CallError;
 pub use sid::Sid;

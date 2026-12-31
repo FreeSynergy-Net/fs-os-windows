@@ -11,7 +11,7 @@ const ALLOWED_ROOT: &str = "crates/fs-os-windows-calls/src/lib.rs";
 const GATE: &str = "crates/fs-os-windows-calls/tests/unsafe_gate.rs";
 
 /// The one file that may hold `unsafe`, relative to the repo root.
-const ALLOWED: &str = "crates/fs-os-windows-calls/src/calls.rs";
+const ALLOWED: &str = "crates/fs-os-windows-calls/src/calls/";
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -72,7 +72,7 @@ fn offenders(root: &Path) -> Vec<String> {
             .unwrap_or(&file)
             .to_string_lossy()
             .replace('\\', "/");
-        if name == ALLOWED || name == GATE {
+        if name.starts_with(ALLOWED) || name == GATE {
             continue;
         }
         let text = fs::read_to_string(&file).unwrap_or_default();

@@ -1,0 +1,19 @@
+[package]
+name = "fs-os-windows-screen"
+description = "The screen part of the Windows family: a whole screen (all monitors) through GDI, asked by our own trusted prompt, never captured before the proof is spent; safe code only, the system calls are in fs-os-windows-calls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+# Windows only: on another target the crate is empty, so the checks of the other jobs stay green.
+[target.'cfg(windows)'.dependencies]
+fs-core-os = { version = "0.2.0", registry = "freesynergy" }
+fs-core-time = { version = "0.4.0", registry = "freesynergy" }
+fs-os-windows-calls = { version = "0.1.0", path = "../fs-os-windows-calls", registry = "freesynergy" }
+
+[lints.rust]
+unsafe_code = "forbid"
